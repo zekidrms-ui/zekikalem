@@ -6,8 +6,7 @@
 <title>Zeki Kalem</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
-:root{color-scheme:light dark;--zemin:#e9ebe6;--panel:#fff;--yazi:#2b303b;--cerceve:#e8761c;--sec:#cfe0ff}
-@media(prefers-color-scheme:dark){:root{--zemin:#20242a;--panel:#2d323a;--yazi:#eef0f3;--sec:#35507f}}
+:root{color-scheme:light;--zemin:#e9ebe6;--panel:#fff;--yazi:#2b303b;--cerceve:#e8761c;--sec:#cfe0ff}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--zemin);color:var(--yazi);font:15px system-ui,sans-serif}
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 .p{position:fixed;background:var(--panel);border:2px solid var(--cerceve);border-radius:12px;padding:6px}
@@ -16,7 +15,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--zemin);color:var
 button{height:44px;min-width:44px;border:1px solid #8886;border-radius:8px;background:transparent;color:inherit;font-size:20px}
 button.on{background:var(--sec)}
 #alt{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
-#sayfa[hidden]{display:none}
+#sayfa[hidden],#alt:has(#sayfa[hidden]):has(#bilgi:empty){display:none}
 #menu{left:128px;top:calc(8px + env(safe-area-inset-top));width:min(228px,calc(100vw - 148px));display:flex;flex-direction:column;gap:6px;font-size:13px}
 #menu[hidden]{display:none}
 .sira{display:flex;gap:4px;align-items:center}
@@ -71,7 +70,7 @@ function menu(ad){
     if(anahtar==='dolma') h+=`<div class="sira"><span id="acim">Açı: ${o.aci}°</span><input id="aci" type="range" min="0" max="180" value="${o.aci}"></div>`;
   }
   if(ad==='sekil') h+='<div class="sira">'+[['cizgi','╱'],['ok','↗'],['kutu','▭'],['oval','◯']].map(([k,t])=>dug(t,k===sekil,`data-s="${k}"`)).join('')+'</div><small>Renk ve kalınlık: Keçeli kalem</small>';
-  if(ad==='ayar') h+='<small>Tahta rengi</small><div class="sira">'+[['#ffffff','Beyaz'],['#0d0d0d','Siyah'],['#144d33','Yeşil']].map(([r,t])=>dug(t,r===tahta,`data-th="${r}"`)).join('')+'</div><small>Hakkında</small><div style="text-align:center">Zeki Durmuş<br>ver. 26.27.01</div>';
+  if(ad==='ayar') h+='<small>Tahta rengi</small><div class="sira">'+[['#ffffff','Beyaz'],['#0d0d0d','Siyah'],['#144d33','Yeşil']].map(([r,t])=>dug(t,r===tahta,`data-th="${r}"`)).join('')+'</div><div class="sira"><button data-bos="1">Boş tahta aç</button></div><small>Hakkında</small><div style="text-align:center">Zeki Durmuş<br>ver. 26.27.01</div>';
   m.innerHTML=h; onizle();
 }
 function onizle(){
@@ -89,7 +88,8 @@ function dolgu(x,a,b,nx,ny){
 $('menu').onclick=e=>{
   const d=e.target.dataset;
   if(d.uc)uc=d.uc; else if(d.r)A[uc].r=d.r; else if(d.s)sekil=d.s;
-  else if(d.th){ tahta=d.th; if(bosSayfa){const x=sayfa.getContext('2d');x.fillStyle=tahta;x.fillRect(0,0,sayfa.width,sayfa.height);goster();} }
+  else if(d.bos){ bosTahta(); return; }
+  else if(d.th){ tahta=d.th; c.style.background=tahta; if(bosSayfa){const x=sayfa.getContext('2d');x.fillStyle=tahta;x.fillRect(0,0,sayfa.width,sayfa.height);goster();} }
   else return;
   menu(acik);
 };
@@ -99,6 +99,10 @@ $('menu').oninput=e=>{
   else{o.aci=+e.target.value;$('acim').textContent='Açı: '+o.aci+'°';}
   onizle();
 };
+function bosTahta(){
+  if(cizgiler.length&&!confirm('Kaydedilmemiş yazılar silinsin mi?'))return;
+  pdf=null; cizgiler=[]; gecmis=[]; sayfalar={}; $('sayfa').hidden=true; $('bilgi').textContent=''; bos(); menu(null); sec('kalem');
+}
 function yeniSayfa(img,w,h){
   sayfa=img; ink.width=w; ink.height=h;
   const s=Math.min(innerWidth/w,innerHeight/h);
@@ -210,7 +214,7 @@ $('dosya').onchange=async e=>{
     $('bilgi').textContent=''; bosSayfa=false; sec('el'); menu(null);
   }catch(err){$('bilgi').textContent='Dosya açılamadı. PDF için internet gerekir; resim ya da PDF seçin.';}
 };
-onresize=goster; sec('kalem'); bos();
+onresize=goster; c.style.background=tahta; sec('kalem'); bos();
 </script>
 </body>
 </html>
