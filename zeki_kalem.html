@@ -40,6 +40,7 @@ button.on{background:var(--sec)}
 <button id="ac" title="Resim veya PDF aç">📂</button>
 <button id="kaydet" title="Kaydet">💾</button>
 <button id="ayar" title="Ayar">⚙️</button>
+<button id="cik" title="Çıkış" aria-label="Çıkış" style="color:#c0231c">✖</button>
 </div>
 <div id="alt" class="p">
 <span id="sayfa" hidden><button id="once">‹</button> <span id="no"></span> <button id="sonra">›</button></span>
@@ -181,6 +182,10 @@ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
 $('ayar').onclick=()=>menu(acik==='ayar'?null:'ayar');
 $('geri').onclick=()=>{if(gecmis.length){cizgiler=gecmis.pop();murekkep();}};
 $('sil').onclick=()=>{if(cizgiler.length){gecmis.push(cizgiler);cizgiler=[];murekkep();}};
+$('cik').onclick=()=>{
+  if(!confirm('Çıkılsın mı? Kaydedilmemiş yazılar silinir.'))return;
+  if(window.Android)Android.cikis(); else{ window.close(); $('bilgi').textContent='Tarayıcıda sekmeyi kapatarak çıkın.'; }
+};
 $('ac').onclick=()=>$('dosya').click();
 $('kaydet').onclick=()=>{
   const k=document.createElement('canvas'); k.width=ink.width; k.height=ink.height;

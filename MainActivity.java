@@ -63,6 +63,11 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show());
     }
 
+    @JavascriptInterface
+    public void cikis() {
+        runOnUiThread(() -> finishAndRemoveTask());
+    }
+
     @Override
     public void onBackPressed() {
         moveTaskToBack(true);  // çizimler kaybolmasın
