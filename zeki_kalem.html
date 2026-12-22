@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Zeki Kalem</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{color-scheme:light dark;--zemin:#e9ebe6;--panel:#fff;--yazi:#2b303b;--cerceve:#e8761c;--sec:#cfe0ff}
+@media(prefers-color-scheme:dark){:root{--zemin:#20242a;--panel:#2d323a;--yazi:#eef0f3;--sec:#35507f}}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--zemin);color:var(--yazi);font:15px system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.p{position:fixed;background:var(--panel);border:2px solid var(--cerceve);border-radius:12px;padding:6px}
+#arac{left:8px;top:calc(8px + env(safe-area-inset-top));display:grid;grid-template-columns:44px 44px;gap:4px}
+#arac b{grid-column:1/3;text-align:center;font-size:13px}
+button{height:44px;min-width:44px;border:1px solid #8886;border-radius:8px;background:transparent;color:inherit;font-size:20px}
+button.on{background:var(--sec)}
+#alt{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+#sayfa[hidden]{display:none}
+#menu{left:128px;top:calc(8px + env(safe-area-inset-top));width:min(228px,calc(100vw - 148px));display:flex;flex-direction:column;gap:6px;font-size:13px}
+#menu[hidden]{display:none}
+.sira{display:flex;gap:4px;align-items:center}
+.sira>button{flex:1;height:34px;min-width:0;padding:0;font-size:12px}
+.renkler{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.renkler button{height:auto;min-width:0;aspect-ratio:1;border-radius:50%;padding:0}
+.renkler button.on{outline:3px solid #2f7de1}
+.sira input{flex:1;min-width:0}
+#on{background:#eee;border-radius:6px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="arac" class="p">
+<b>zeki Kalem</b>
+<button data-t="el" title="Büyüt ve kaydır">➤</button>
+<button data-t="kalem" title="Kalem">✏️</button>
+<button data-t="silgi" title="Silgi">🧽</button>
+<button data-t="sekil" title="Şekil">⬛</button>
+<button id="geri" title="Geri al">↶</button>
+<button id="sil" title="Temizle">🗑️</button>
+<button id="ac" title="Resim veya PDF aç">📂</button>
+<button id="kaydet" title="Kaydet">💾</button>
+<button id="ayar" title="Ayar">⚙️</button>
+</div>
+<div id="alt" class="p">
+<span id="sayfa" hidden><button id="once">‹</button> <span id="no"></span> <button id="sonra">›</button></span>
+<span id="bilgi">📂 ile resim ya da PDF açın</span>
+</div>
+<div id="menu" class="p" hidden></div>
+<input type="file" id="dosya" accept="image/*,application/pdf" hidden>
+<script>
+const $=id=>document.getElementById(id), c=$('c'), g=c.getContext('2d');
+const ink=document.createElement('canvas'), ig=ink.getContext('2d');
+let arac='kalem', sayfa=null, G={s:1,x:0,y:0}, cizgiler=[], gecmis=[], sayfalar={}, pdf=null, n=1, simdiki=null;
+const parmak=new Map();
+
+const RENK=['#d91a1a','#1a4dd9','#1a8c33','#ff8c00','#000000','#ffffff','#9933cc','#ffe61a'];
+const ARALIK={kalem:[1,14],dolma:[2,16],fosfor:[3,30],silgi:[8,90]};
+const A={kalem:{b:3,r:RENK[4]},dolma:{b:5,r:RENK[1],aci:45},fosfor:{b:8,r:RENK[7]},silgi:{b:28}};
+let uc='kalem', sekil='cizgi', tahta='#ffffff', acik=null, bosSayfa=false;
+const dug=(metin,secili,veri)=>`<button ${veri} class="${secili?'on':''}">${metin}</button>`;
+function menu(ad){
+  acik=ad; const m=$('menu'); m.hidden=!ad; if(!ad)return;
+  let h='';
+  const anahtar=ad==='kalem'?uc:ad==='silgi'?'silgi':null;
+  if(ad==='kalem') h+='<div class="sira">'+[['kalem','Keçeli'],['dolma','Dolma'],['fosfor','Fosforlu']].map(([k,t])=>dug(t,k===uc,`data-uc="${k}"`)).join('')+'</div>'
+    +'<div class="renkler">'+RENK.map(r=>dug('',r===A[uc].r,`data-r="${r}" style="background:${r}" aria-label="Renk"`)).join('')+'</div>';
+  if(anahtar){
+    const o=A[anahtar],[az,cok]=ARALIK[anahtar];
+    h+=`<div class="sira"><span id="deger">${o.b}</span><input id="boy" type="range" min="${az}" max="${cok}" value="${o.b}" aria-label="Kalınlık"><canvas id="on" width="88" height="68" style="width:44px;height:34px"></canvas></div>`;
+    if(anahtar==='dolma') h+=`<div class="sira"><span id="acim">Açı: ${o.aci}°</span><input id="aci" type="range" min="0" max="180" value="${o.aci}"></div>`;
+  }
+  if(ad==='sekil') h+='<div class="sira">'+[['cizgi','╱'],['ok','↗'],['kutu','▭'],['oval','◯']].map(([k,t])=>dug(t,k===sekil,`data-s="${k}"`)).join('')+'</div><small>Renk ve kalınlık: Keçeli kalem</small>';
+  if(ad==='ayar') h+='<small>Tahta rengi</small><div class="sira">'+[['#ffffff','Beyaz'],['#0d0d0d','Siyah'],['#144d33','Yeşil']].map(([r,t])=>dug(t,r===tahta,`data-th="${r}"`)).join('')+'</div><small>Hakkında</small><div style="text-align:center">Zeki Durmuş<br>ver. 26.27.01</div>';
+  m.innerHTML=h; onizle();
+}
+function onizle(){
+  const k=$('on'); if(!k)return;
+  const ad=acik==='silgi'?'silgi':uc, o=A[ad], x=k.getContext('2d');
+  x.clearRect(0,0,88,68); x.fillStyle=x.strokeStyle=o.r||'#fff';
+  if(ad==='silgi'){ x.beginPath(); x.arc(44,34,Math.min(o.b,32),0,7); x.fill(); x.strokeStyle='#888'; x.stroke(); return; }
+  if(ad==='dolma'){ const u=o.aci*Math.PI/180; dolgu(x,[16,34],[72,34],o.b*2*Math.cos(u),-o.b*2*Math.sin(u)); return; }
+  x.globalAlpha=ad==='fosfor'?.35:1; x.lineWidth=Math.min(o.b*4,66); x.lineCap=ad==='fosfor'?'butt':'round';
+  x.beginPath(); x.moveTo(16,34); x.lineTo(72,34); x.stroke(); x.globalAlpha=1;
+}
+function dolgu(x,a,b,nx,ny){
+  x.beginPath(); x.moveTo(a[0]-nx,a[1]-ny); x.lineTo(a[0]+nx,a[1]+ny); x.lineTo(b[0]+nx,b[1]+ny); x.lineTo(b[0]-nx,b[1]-ny); x.fill();
+}
+$('menu').onclick=e=>{
+  const d=e.target.dataset;
+  if(d.uc)uc=d.uc; else if(d.r)A[uc].r=d.r; else if(d.s)sekil=d.s;
+  else if(d.th){ tahta=d.th; if(bosSayfa){const x=sayfa.getContext('2d');x.fillStyle=tahta;x.fillRect(0,0,sayfa.width,sayfa.height);goster();} }
+  else return;
+  menu(acik);
+};
+$('menu').oninput=e=>{
+  const o=A[acik==='silgi'?'silgi':uc];
+  if(e.target.id==='boy'){o.b=+e.target.value;$('deger').textContent=o.b;}
+  else{o.aci=+e.target.value;$('acim').textContent='Açı: '+o.aci+'°';}
+  onizle();
+};
+function yeniSayfa(img,w,h){
+  sayfa=img; ink.width=w; ink.height=h;
+  const s=Math.min(innerWidth/w,innerHeight/h);
+  G={s,x:(innerWidth-w*s)/2,y:(innerHeight-h*s)/2};
+  murekkep(); 
+}
+function bos(){
+  const k=document.createElement('canvas'); k.width=innerWidth*2; k.height=innerHeight*2;
+  const x=k.getContext('2d'); x.fillStyle=tahta; x.fillRect(0,0,k.width,k.height);
+  yeniSayfa(k,k.width,k.height); bosSayfa=true;
+}
+function ciz(o){
+  ig.globalCompositeOperation=o.t==='silgi'?'destination-out':'source-over';
+  ig.strokeStyle=ig.fillStyle=o.r; ig.lineWidth=o.w*2; ig.lineCap=ig.lineJoin='round';
+  if(o.t==='dolma'){
+    const u=o.aci*Math.PI/180;
+    for(let i=1;i<o.p.length;i++)dolgu(ig,o.p[i-1],o.p[i],o.w*Math.cos(u),-o.w*Math.sin(u));
+    return;
+  }
+  ig.globalAlpha=o.t==='fosfor'?.35:1; if(o.t==='fosfor'){ig.lineCap='butt';ig.lineJoin='bevel';}
+  const a=o.p[0], b=o.p[o.p.length-1];
+  ig.beginPath();
+  if(o.t!=='sekil'){ ig.moveTo(...a); o.p.forEach(q=>ig.lineTo(...q)); }
+  else if(o.k==='kutu') ig.rect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+  else if(o.k==='oval') ig.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,7);
+  else{
+    ig.moveTo(...a); ig.lineTo(...b);
+    if(o.k==='ok'){
+      const u=Math.atan2(b[1]-a[1],b[0]-a[0]), l=o.w*5;
+      for(const d of [2.6,-2.6]){ ig.moveTo(...b); ig.lineTo(b[0]+l*Math.cos(u+d),b[1]+l*Math.sin(u+d)); }
+    }
+  }
+  ig.stroke(); ig.globalAlpha=1;
+}
+function murekkep(){ ig.clearRect(0,0,ink.width,ink.height); cizgiler.forEach(ciz); goster(); }
+function goster(){
+  const d=devicePixelRatio||1;
+  if(c.width!==Math.round(innerWidth*d)||c.height!==Math.round(innerHeight*d)){c.width=innerWidth*d;c.height=innerHeight*d;}
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,c.width,c.height);
+  g.setTransform(d*G.s,0,0,d*G.s,d*G.x,d*G.y);
+  g.drawImage(sayfa,0,0); g.drawImage(ink,0,0);
+}
+const nokta=e=>[(e.clientX-G.x)/G.s,(e.clientY-G.y)/G.s];
+function buyut(k,cx,cy){
+  const s=Math.min(12,Math.max(.1,G.s*k)); k=s/G.s;
+  G={s,x:cx-(cx-G.x)*k,y:cy-(cy-G.y)*k};
+}
+c.onpointerdown=e=>{
+  c.setPointerCapture(e.pointerId); parmak.set(e.pointerId,[e.clientX,e.clientY]);
+  if(parmak.size>1){ if(simdiki){simdiki=null;cizgiler.pop();gecmis.pop();murekkep();} return; }
+  if(arac==='el')return;
+  gecmis.push(cizgiler.slice());
+  menu(null);
+  const ad=arac==='kalem'?uc:arac, o=ad==='sekil'?A.kalem:A[ad];
+  simdiki={t:ad,k:sekil,r:o.r||'#000',aci:o.aci,w:o.b/G.s,p:[nokta(e),nokta(e)]};
+  cizgiler.push(simdiki); ciz(simdiki); goster();
+};
+c.onpointermove=e=>{
+  const eski=parmak.get(e.pointerId); if(!eski)return;
+  if(parmak.size===2){
+    const orta=()=>{const [a,b]=[...parmak.values()];return [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(a[0]-b[0],a[1]-b[1])]};
+    const o=orta(); parmak.set(e.pointerId,[e.clientX,e.clientY]); const y=orta();
+    buyut(y[2]/(o[2]||1),o[0],o[1]); G.x+=y[0]-o[0]; G.y+=y[1]-o[1]; goster(); return;
+  }
+  parmak.set(e.pointerId,[e.clientX,e.clientY]);
+  if(simdiki){ simdiki.p.push(nokta(e)); if(simdiki.t==='sekil'||simdiki.t==='fosfor')murekkep(); else{ciz({...simdiki,p:simdiki.p.slice(-2)});goster();} }
+  else if(arac==='el'){ G.x+=e.clientX-eski[0]; G.y+=e.clientY-eski[1]; goster(); }
+};
+c.onpointerup=c.onpointercancel=e=>{parmak.delete(e.pointerId);simdiki=null;};
+c.onwheel=e=>{e.preventDefault();buyut(e.deltaY<0?1.15:.87,e.clientX,e.clientY);goster();};
+
+function sec(t){arac=t;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
+  const t=b.dataset.t, kapat=arac===t&&acik===t; sec(t); menu(t==='el'||kapat?null:t);
+});
+$('ayar').onclick=()=>menu(acik==='ayar'?null:'ayar');
+$('geri').onclick=()=>{if(gecmis.length){cizgiler=gecmis.pop();murekkep();}};
+$('sil').onclick=()=>{if(cizgiler.length){gecmis.push(cizgiler);cizgiler=[];murekkep();}};
+$('ac').onclick=()=>$('dosya').click();
+$('kaydet').onclick=()=>{
+  const k=document.createElement('canvas'); k.width=ink.width; k.height=ink.height;
+  const x=k.getContext('2d'); x.drawImage(sayfa,0,0); x.drawImage(ink,0,0);
+  if(window.Android){Android.kaydet(k.toDataURL('image/png'),'zekikalem_'+Date.now()+'.png');return;}
+  k.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='zekikalem_'+Date.now()+'.png';a.click();});
+};
+async function pdfSayfa(yeni){
+  const s=await pdf.getPage(yeni), v0=s.getViewport({scale:1});
+  const v=s.getViewport({scale:1800/Math.max(v0.width,v0.height)});
+  const k=document.createElement('canvas'); k.width=v.width; k.height=v.height;
+  await s.render({canvasContext:k.getContext('2d'),viewport:v}).promise;
+  sayfalar[n]={cizgiler,gecmis};
+  n=yeni; ({cizgiler,gecmis}=sayfalar[n]||{cizgiler:[],gecmis:[]});
+  $('no').textContent=n+' / '+pdf.numPages; yeniSayfa(k,k.width,k.height);
+}
+$('once').onclick=()=>{if(n>1)pdfSayfa(n-1);};
+$('sonra').onclick=()=>{if(n<pdf.numPages)pdfSayfa(n+1);};
+$('dosya').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f)return;
+  try{
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+      pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const yeni=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+      pdf=yeni; sayfalar={}; cizgiler=[]; gecmis=[]; n=1;
+      await pdfSayfa(1); sayfalar={}; cizgiler=[]; gecmis=[]; murekkep(); $('sayfa').hidden=false;
+    }else{
+      const i=new Image(); i.src=URL.createObjectURL(f); await i.decode();
+      pdf=null; cizgiler=[]; gecmis=[]; $('sayfa').hidden=true; yeniSayfa(i,i.naturalWidth,i.naturalHeight);
+    }
+    $('bilgi').textContent=''; bosSayfa=false; sec('el'); menu(null);
+  }catch(err){$('bilgi').textContent='Dosya açılamadı. PDF için internet gerekir; resim ya da PDF seçin.';}
+};
+onresize=goster; sec('kalem'); bos();
+</script>
+</body>
+</html>
